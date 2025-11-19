@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Manjeet</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { background:#0f0f1a; color:#fff; font-family:Segoe UI; overflow:hidden; height:100vh; }
+    #menu {
+      position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+      width:560px; height:680px; background:rgba(15,15,30,0.98);
+      border-radius:20px; border:2px solid #ff1744; box-shadow:0 0 80px rgba(255,23,68,0.6);
+      display:none; overflow:hidden;
+    }
+    #top {
+      background:linear-gradient(90deg,#ff1744,#c62828,#ff1744);
+      padding:22px; font-size:30px; font-weight:900; text-align:center;
+      border-radius:18px 18px 0 0; letter-spacing:2px;
+    }
+    #content { display:flex; height:calc(100% - 74px); }
+    #sidebar {
+      width:250px; background:rgba(20,20,35,0.95); padding:20px 0; overflow-y:auto;
+    }
+    .menu-item {
+      padding:18px 30px; font-size:17px; cursor:pointer; transition:.2s;
+      border-left:5px solid transparent; position:relative;
+    }
+    .menu-item:hover, .menu-item.active {
+      background:rgba(255,23,68,0.2); border-left-color:#ff1744;
+    }
+    .menu-item span { float:right; font-weight:bold; opacity:0.7; }
+    #main { flex:1; padding:25px; overflow-y:auto; }
+    #path { color:#ff1744; font-size:16px; margin-bottom:15px; }
+    #cats { margin:15px 0; }
+    .cat {
+      display:inline-block; padding:10px 20px; margin:5px;
+      background:rgba(30,30,50,0.8); border:1px solid #ff1744;
+      border-radius:10px; cursor:pointer;
+    }
+    .cat.active { background:#ff1744; }
+    .el {
+      padding:16px 20px; margin:10px 0; background:rgba(30,30,50,0.7);
+      border-radius:12px; border-left:4px solid transparent;
+      cursor:pointer; transition:.2s; font-size:16px;
+    }
+    .el:hover, .el.active {
+      border-left-color:#ff1744; background:rgba(255,23,68,0.15);
+      transform:translateX(5px);
+    }
+    .check {
+      width:22px; height:22px; border:2px solid #666; border-radius:6px;
+      display:inline-block; margin-right:12px; vertical-align:middle;
+    }
+    .checked { background:#ff1744; border-color:#ff1744; position:relative; }
+    .checked::after { content:"Check"; position:absolute; top:-4px; left:4px; color:#fff; font-weight:bold; }
+    .divider { height:2px; background:rgba(255,23,68,0.4); margin:20px 0; }
+  </style>
+</head>
+<body>
+<div id="menu">
+  <div id="top">Manjeet</div>
+  <div id="content">
+    <div id="sidebar"></div>
+    <div id="main">
+      <div id="path">Manjeet</div>
+      <div id="cats"></div>
+      <div id="elements"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const menu = document.getElementById('menu');
+  const sidebar = document.getElementById('sidebar');
+  const path = document.getElementById('path');
+  const cats = document.getElementById('cats');
+  const elements = document.getElementById('elements');
+  
+  let state = {
+    visible: false,
+    path: ['Manjeet'],
+    elements: [],
+    hovered: 0,
+    categories: [],
+    catIndex: 0
+  };
+
+  window.addEventListener('message', e => {
+    const d = e.data;
+    if (d.action === 'showUI') {
+      state.visible = d.visible;
+      menu.style.display = state.visible ? 'block' : 'none';
+      if (state.visible) {
+        state.path = d.path || ['Manjeet'];
+        state.elements = d.elements || [];
+        state.hovered = d.index || 0;
+        state.categories = d.categories || [];
+        state.catIndex = d.categoryIndex || 0;
+        render();
+      }
+    }
+    if (d.action === 'updateElements') {
+      state.elements = d.elements || [];
+      state.hovered = d.index || 0;
+      state.categories = d.categories || [];
+      state.catIndex = d.categoryIndex || 0;
+      state.path = d.path || state.path;
+      render();
+    }
+  });
+
+  function render() {
+    path.textContent = state.path.join(' > ');
+    sidebar.style.display = state.path.length === 1 ? 'block' : 'none';
+
+    // Sidebar (only on main menu)
+    if (state.path.length === 1) {
+      sidebar.innerHTML = '';
+      state.elements.forEach((it,i) => {
+        const div = document.createElement('div');
+        div.className = 'menu-item ' + (i===state.hovered?'active':'');
+        div.innerHTML = it.label + (it.type==='menu'?' <span>></span>':'');
+        sidebar.appendChild(div);
+      });
+    }
+
+    // Categories
+    cats.innerHTML = '';
+    if (state.categories.length > 1) {
+      state.categories.forEach((c,i) => {
+        const b = document.createElement('div');
+        b.className = 'cat ' + (i===state.catIndex?'active':'');
+        b.textContent = c.label;
+        cats.appendChild(b);
+      });
+    }
+
+    // Elements
+    elements.innerHTML = '';
+    state.elements.forEach((it,i) => {
+      const el = document.createElement('div');
+      el.className = 'el ' + (i===state.hovered?'active':'');
+      if (it.disabled) el.style.opacity = '0.5';
+
+      if (it.type === 'divider') el.className = 'divider';
+      else if (it.type === 'checkbox') {
+        el.innerHTML = `<span class="check ${it.checked?'checked':''}"></span>${it.label}`;
+      }
+      else if (it.type === 'slider' || it.type === 'slider-checkbox') {
+        const p = ((it.value - (it.min||0)) / ((it.max||100) - (it.min||0)) * 100).toFixed(1);
+        el.innerHTML = `${it.label}<br>
+          <div style="margin:10px 0;height:8px;background:#333;border-radius:4px;overflow:hidden;">
+            <div style="width:${p}%;height:100%;background:#ff1744;"></div>
+          </div>
+          <span style="float:right;color:#ff1744;">${it.value}</span>`;
+      }
+      else {
+        el.textContent = it.label;
+        if (it.type === 'menu') el.innerHTML += ' >';
+      }
+      elements.appendChild(el);
+    });
+  }
+
+  // Perfect keyboard navigation
+  document.addEventListener('keydown', e => {
+    if (!state.visible) return;
+    if (e.key === 'ArrowDown') { state.hovered = (state.hovered + 1) % state.elements.length; render(); e.preventDefault(); }
+    if (e.key === 'ArrowUp') { state.hovered = (state.hovered - 1 + state.elements.length) % state.elements.length; render(); e.preventDefault(); }
+    if (e.key === 'Enter') { parent.postMessage({action:'select', index:state.hovered}, '*'); }
+    if (e.key === 'Backspace' || e.key === 'Escape') { parent.postMessage({action:'back'}, '*'); }
+  });
+</script>
+</body>
+</html>
